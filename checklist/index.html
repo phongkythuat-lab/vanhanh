@@ -1,0 +1,709 @@
+<!--
+  CHECKLIST CƠ ĐIỆN SÂN GOLF — BẢN CHẠY NGOẠI TUYẾN (file riêng, không cần mở qua Apps Script)
+  -------------------------------------------------------------------------------------------
+  DÙNG THẾ NÀO:
+  1. Gửi file này vào điện thoại (Zalo / Drive / tải về), mở bằng Chrome (Android) hoặc
+     Safari (iPhone), rồi "Add to Home Screen" để mở như app.
+  2. Lần đầu có mạng: dán link Web App /exec của checklist vào ô "Chưa có link đồng bộ"
+     (link này lấy ở Deploy > Manage deployments). Chỉ cần làm 1 lần, link lưu trên máy.
+  3. Mất mạng vẫn điền được bình thường. Bấm Gửi lúc ngoại tuyến → lượt đó lưu trong máy,
+     có mạng app tự gửi lên Sheet. Số lượt đang chờ hiện ở thanh "Đang chờ gửi khi có mạng".
+  LƯU Ý: lần đồng bộ đầu tiên sau khi mất mạng, kiểm tra tab Form Responses 1 có đủ dòng
+  chưa rồi mới xóa nháp. Không xóa dữ liệu trình duyệt của file này khi còn lượt chờ gửi.
+-->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Checklist cơ điện sân golf</title>
+<style>
+  :root{--green:#15803d;--green-bg:#dcfce7;--amber:#b45309;--amber-bg:#fef3c7;--red:#b91c1c;--red-bg:#fee2e2;--ink:#111827;--mut:#6b7280;--line:#e5e7eb;--blue:#1d4ed8}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f3f4f6;color:var(--ink);font-size:17px;line-height:1.45}
+  .wrap{max-width:640px;margin:0 auto;padding:12px 12px 120px}
+  h1{font-size:20px;margin:6px 2px 2px}
+  .sub{color:var(--mut);font-size:14px;margin:0 2px 12px}
+  .today{margin:0 2px 12px;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .today b{color:var(--green)}
+  .bar{height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:4px 2px 14px}
+  .bar i{display:block;height:100%;background:var(--green);width:20%;transition:width .25s}
+  .step-label{font-size:13px;color:var(--mut);margin:0 2px 8px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .card h2{font-size:18px;margin:0 0 4px}
+  .hint{color:var(--mut);font-size:14px;margin:0 0 12px}
+  .warn{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 12px}
+  .warn.red{background:var(--red-bg);border-color:#fca5a5}
+  label.f{display:block;font-weight:700;margin:16px 0 8px}
+  label.f:first-child{margin-top:0}
+  label.f small{font-weight:400;color:var(--mut)}
+  .seg{display:grid;gap:8px}
+  .seg.c2{grid-template-columns:1fr 1fr}
+  .seg.c3{grid-template-columns:1fr 1fr 1fr}
+  .seg button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:14px 10px;font-size:16px;min-height:56px;cursor:pointer;color:var(--ink)}
+  .seg button.on{border-color:var(--green);background:var(--green-bg);font-weight:700}
+  .seg button.on.amber{border-color:var(--amber);background:var(--amber-bg)}
+  .seg button.on.red{border-color:var(--red);background:var(--red-bg)}
+  .seg button.on.na{border-color:#6b7280;background:#e5e7eb}
+  .seg button .s{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:2px}
+  .stepper{display:flex;align-items:center;gap:10px}
+  .stepper button{width:64px;height:64px;font-size:30px;border-radius:14px;border:2px solid var(--line);background:#fff;cursor:pointer}
+  .stepper button:active{background:#f3f4f6}
+  .stepper .val{flex:1;text-align:center}
+  .stepper .val b{font-size:34px}
+  .stepper .val span{display:block;color:var(--mut);font-size:14px}
+  input[type=text],input[type=number],input[type=time],textarea,select{width:100%;font-size:18px;padding:14px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green)}
+  textarea{min-height:84px;resize:vertical}
+  .time-row{display:flex;gap:10px}
+  .time-row>div{flex:1}
+  .time-row label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+  .hp{border:2px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .hp h3{margin:0 0 2px;font-size:17px}
+  .hp .rot{font-size:13px;color:var(--mut);margin:0 0 10px}
+  .hp .temp-ok{color:var(--green);font-weight:700}
+  .hp .temp-bad{color:var(--red);font-weight:700}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;max-width:640px;margin:0 auto}
+  .nav button{flex:1;min-height:56px;border-radius:12px;font-size:17px;font-weight:700;cursor:pointer}
+  .btn-back{border:2px solid var(--line);background:#fff}
+  .btn-next{border:none;background:var(--green);color:#fff}
+  .btn-next:disabled{background:#9ca3af}
+  .err{display:none;background:var(--red-bg);border:1px solid #fca5a5;color:var(--red);border-radius:10px;padding:12px;font-weight:600;margin-bottom:12px}
+  .ok{display:none;text-align:center;padding:32px 16px}
+  .ok .big{font-size:64px}
+  .ok h2{font-size:22px}
+  .ok p{color:var(--mut)}
+  .ok button{width:100%;min-height:56px;border-radius:12px;border:none;background:var(--green);color:#fff;font-size:17px;font-weight:700;margin-top:8px}
+  .ok button.ghost{background:#fff;color:var(--ink);border:2px solid var(--line)}
+  .hidden{display:none!important}
+  .draft{font-size:13px;color:var(--mut);text-align:center;margin-top:10px}
+  .req{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap" id="formWrap">
+  <h1>✅ Checklist cơ điện sân golf</h1>
+  <p class="sub">4 lượt/ngày · Ca 1: 12h30–13h30 · Ca 2: 16h15–17h15 · Ca 3: 22h00–23h00 &amp; 04h30–05h30</p>
+  <div class="today" id="todayBox">Đang tải…</div>
+  <div class="warn red hidden" id="offlineBar">📶 Đang ngoại tuyến — vẫn điền được bình thường. Bấm gửi sẽ lưu trên máy, có mạng app tự gửi lên Sheet.</div>
+  <div class="warn hidden" id="outboxBar"><span id="outboxNote"></span></div>
+  <div class="warn hidden" id="urlSetup">📎 File này chưa có link đồng bộ — dán link Web App (<b>/exec</b>) của checklist vào đây để gửi được khi có mạng (chỉ cần làm 1 lần, link lưu trên máy này):<br><input type="url" id="webappUrl" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;margin-top:6px"><button type="button" id="saveUrlBtn" style="margin-top:6px">Lưu link đồng bộ</button></div>
+  <div class="bar"><i id="barFill"></i></div>
+  <p class="step-label" id="stepLabel"></p>
+  <div class="err" id="errBox"></div>
+
+  <!-- BƯỚC 1: CA + NGƯỜI -->
+  <section class="step" data-step="1">
+    <div class="card">
+      <h2>1 · Ca trực &amp; người kiểm tra</h2>
+      <p class="hint">Ca đã tự chọn theo giờ hiện tại — chỉ sửa khi đi kiểm tra lệch giờ.</p>
+      <label class="f">Ca trực &amp; lượt kiểm tra <span class="req">*</span></label>
+      <div class="seg" id="shiftSeg">
+        <button type="button" data-v="Ca 1 (12h30 – 13h30)">Ca 1 <span class="s">12h30 – 13h30</span></button>
+        <button type="button" data-v="Ca 2 (16h15 – 17h15)">Ca 2 <span class="s">16h15 – 17h15 · chú ý đèn Night Golf</span></button>
+        <button type="button" data-v="Ca 3 - Lượt 1 (22h00 – 23h00)">Ca 3 · Lượt 1 <span class="s">22h00 – 23h00 · tắt đèn, bơm BD2 &amp; Nhà tập</span></button>
+        <button type="button" data-v="Ca 3 - Lượt 2 (04h30 – 05h30)">Ca 3 · Lượt 2 <span class="s">04h30 – 05h30 · rà soát + bàn giao Ca 1</span></button>
+      </div>
+      <label class="f">Người kiểm tra <span class="req">*</span></label>
+      <div class="seg c2" id="nameSeg"></div>
+      <div id="nameOtherWrap" class="hidden" style="margin-top:10px">
+        <input type="text" id="nameOther" placeholder="Gõ tên người kiểm tra">
+      </div>
+    </div>
+  </section>
+
+  <!-- BƯỚC 2: BÀN GIAO + NƯỚC CLH -->
+  <section class="step hidden" data-step="2">
+    <div class="card">
+      <h2>2 · Bàn giao &amp; nước CLH</h2>
+      <p class="hint">Mọi mục kiểm tra đều bắt đầu ở “Chưa kiểm tra” — phải bấm chọn kết quả thực tế mới gửi được. Mực nước chỉ nhập <b>số nguyên cm</b> cách mép tràn — không gõ chữ “cm”.</p>
+      <label class="f">1 · Nhận bàn giao từ ca trước</label>
+      <div class="seg" id="handoverSeg">
+        <button type="button" class="on red" data-v="Chưa nhận đủ bàn giao">🔴 Chưa nhận đủ bàn giao</button>
+        <button type="button" data-v="Đã nhận đủ bàn giao">🟢 Đã nhận đủ</button>
+        <button type="button" class="amber" data-v="Có tồn đọng sự cố / Thiết bị đang theo dõi">🟡 Có sự cố tồn đọng</button>
+      </div>
+      <div id="handoverWarn" class="warn red">⚠️ Đang ghi là <b>CHƯA nhận đủ bàn giao</b> — nếu thực tế đã nhận đủ thông tin và dụng cụ, bấm chọn “Đã nhận đủ”. Đừng bấm qua cho xong.</div>
+      <div id="handoverNoteWrap">
+        <label class="f" id="handoverNoteLabel">Ghi rõ còn thiếu gì <span class="req">*</span></label>
+        <textarea id="handoverNote" placeholder="Vd: Thiếu chìa khóa tủ kỹ thuật, chưa nhận sổ bàn giao"></textarea>
+      </div>
+      <label class="f">2 · Bể ngầm CLH — cách mép tràn <span class="req">*</span></label>
+      <div class="stepper" data-field="tankUnder"><button type="button" data-d="-5">−</button><div class="val"><b id="tankUnderVal">—</b><span>cm · bấm + / − để chỉnh</span></div><button type="button" data-d="5">+</button></div>
+      <label class="f">3 · Bể mái CLH — cách mép tràn <span class="req">*</span></label>
+      <div class="stepper" data-field="tankRoof"><button type="button" data-d="-5">−</button><div class="val"><b id="tankRoofVal">—</b><span>cm</span></div><button type="button" data-d="5">+</button></div>
+      <label class="f">4 · Phao điện bể mái — nhấc thử phao</label>
+      <div class="seg" id="floatSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Tự động tốt (nhấc phao bơm tự chạy)">✅ Tự động tốt</button>
+        <button type="button" data-v="Không tự động / Lỗi kẹt phao">❌ Không tự động</button>
+      </div>
+      <label class="f">5 · Bơm tăng áp nước lạnh mái CLH</label>
+      <div class="seg" id="boosterSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Đã mở nước thử — tự chạy/ngắt tốt">✅ Đã mở nước thử<span class="s">mở vòi nước thử rồi mới bấm — bơm tự chạy/ngắt tốt</span></button>
+        <button type="button" data-v="Không tự động / Lỗi">❌ Không tự động / Lỗi</button>
+        <button type="button" data-v="Đang dừng bảo trì">🔧 Đang dừng bảo trì</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BƯỚC 3: HEAT PUMP -->
+  <section class="step hidden" data-step="3">
+    <div class="card">
+      <h2>3 · Máy gia nhiệt Heat Pump</h2>
+      <p class="hint">Trạng thái mỗi máy bắt đầu ở “Chưa kiểm tra” — phải bấm chọn mới gửi được. Nhiệt độ chuẩn <b>50–62°C</b>. Dưới 45°C hoặc máy báo lỗi → kiểm tra và báo ngay. Chỉ nhập số, không gõ “độ”.</p>
+      <div id="hpWarn" class="warn hidden"></div>
+      <div id="hpList"></div>
+    </div>
+  </section>
+
+  <!-- BƯỚC 4: BỂ BD2 / ĐÈN -->
+  <section class="step hidden" data-step="4">
+    <div class="card">
+      <h2>4 · Bể BD2, Nhà tập &amp; đèn</h2>
+      <div id="bd2Block">
+        <p class="hint">Chỉ Ca 3 mới kiểm tra mục này. Bơm duy trì cách tràn <b>10–20 cm</b> thì tắt.</p>
+        <label class="f">9 · Bể ngầm nhà BD2 — cách tràn <span class="req">*</span></label>
+        <div class="stepper" data-field="bd2"><button type="button" data-d="-5">−</button><div class="val"><b id="bd2Val">—</b><span>cm</span></div><button type="button" data-d="5">+</button></div>
+        <label class="f">10 · Bể ngầm Nhà tập — cách tràn <span class="req">*</span></label>
+        <div class="stepper" data-field="nhaTap"><button type="button" data-d="-5">−</button><div class="val"><b id="nhaTapVal">—</b><span>cm</span></div><button type="button" data-d="5">+</button></div>
+      </div>
+      <div id="bd2Skip" class="warn hidden">Ca 1 / Ca 2 không kiểm tra bể BD2 &amp; Nhà tập — đã bỏ qua theo quy định.</div>
+      <label class="f">11 · Đèn sân golf (Night Golf)</label>
+      <div class="seg" id="nightSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Masshal vận hành, không có thông tin đèn lỗi">✅ Masshal vận hành, không có thông tin đèn lỗi</button>
+        <button type="button" data-v="Chưa đến giờ vận hành đèn sân golf">🕐 Chưa đến giờ</button>
+        <button type="button" data-v="Có cột phải bật/tắt thủ công hoặc lỗi">⚠️ Có cột lỗi / bật tay</button>
+      </div>
+      <div id="lightFaultWrap" class="hidden">
+        <label class="f">Ghi rõ cột đèn lỗi <span class="req">*</span> <small>vd: 16E-02, SGA-01</small></label>
+        <input type="text" id="lightFault" placeholder="16E-02, SGA-01">
+      </div>
+      <label class="f">12 · Server &amp; phần mềm điều khiển đèn</label>
+      <div class="seg" id="serverSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Tốt (Phần mềm & Server hoạt động ổn định)">✅ Tốt</button>
+        <button type="button" data-v="Lỗi / Mất kết nối / Treo Server">❌ Lỗi — báo ngay</button>
+      </div>
+      <label class="f">13 · Đèn LED hắt nhà CLH <small>(4h45–5h30, 18h00–22h30)</small></label>
+      <div class="seg" id="ledSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Hoạt động tốt">✅ Hoạt động tốt</button>
+        <button type="button" data-v="Chưa đến giờ bật">🕐 Chưa đến giờ bật</button>
+        <button type="button" data-v="Lỗi một phần / Cháy bóng">⚠️ Lỗi một phần</button>
+      </div>
+      <div id="ledFaultWrap" class="hidden">
+        <label class="f">Vị trí LED lỗi</label>
+        <input type="text" id="ledFault" placeholder="Vd: 2 bóng hắt tầng 6 bị cháy">
+      </div>
+      <label class="f">14 · Đèn Logo cổng an ninh</label>
+      <div class="seg" id="logoSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Sáng tốt">✅ Sáng tốt</button>
+        <button type="button" data-v="Đang tắt">🌙 Đang tắt</button>
+        <button type="button" data-v="Cháy bóng / Hỏng nguồn">❌ Cháy / hỏng</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BƯỚC 5: BƠM -->
+  <section class="step hidden" data-step="5">
+    <div class="card">
+      <h2>5 · Trạm bơm</h2>
+      <p class="hint">Mỗi bơm bắt đầu ở “Chưa kiểm tra” — phải bấm chọn trạng thái nhìn thấy được mới gửi được. Không còn nút “Auto” chung chung: “Đang chạy” chỉ bấm khi thấy bơm đang chạy thật (phải ghi giờ BẬT); bơm dừng thì bấm “Dừng — chờ phao/timer” hoặc “Không chạy”. Bơm hồ 16, 17 kiểm tra riêng từng bơm ở thẻ dưới. Bơm BD2 cũng vậy: “Đang chạy” khi thấy bơm chạy, “Không chạy” khi bơm dừng, kèm giờ BẬT/TẮT thực tế.</p>
+      <div id="pumpList"></div>
+    </div>
+  </section>
+
+  <!-- BƯỚC 6: BÀN GIAO + GỬI -->
+  <section class="step hidden" data-step="6">
+    <div class="card">
+      <h2>6 · Bàn giao ca sau &amp; gửi</h2>
+      <label class="f">16 · Mực nước hồ 16, 17 <small>— chỉ Ca 3, cm cách tràn</small></label>
+      <div id="lakeBlock">
+        <div class="stepper" data-field="lakeLevel"><button type="button" data-d="-5">−</button><div class="val"><b id="lakeLevelVal">—</b><span>cm · để trống nếu không phải Ca 3</span></div><button type="button" data-d="5">+</button></div>
+        <p class="hint">Số bơm đang chạy tự tính từ mục 16 (Bơm 1 / Bơm 2 kiểm tra riêng) — khỏi chọn lại.</p>
+        <label class="f">Vệ sinh cửa xả hồ 16, 17 (hồ Rợn)</label>
+        <div class="seg" id="lakeOutletSeg">
+          <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+          <button type="button" data-v="Đã kiểm tra sạch, không vệ sinh">✅ Đã kiểm tra sạch</button>
+          <button type="button" data-v="Đã vệ sinh">🧹 Đã vệ sinh</button>
+          <button type="button" data-v="Có rác, đã vệ sinh">⚠️ Có rác, đã vệ sinh</button>
+        </div>
+      </div>
+      <label class="f">18 · Mức nước suối Cun</label>
+      <div class="seg" id="cunLevelSeg">
+        <button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>
+        <button type="button" data-v="Duy trì ở mức tràn, nếu nước không vào yêu cầu báo ngay Ban chỉ huy Công trường - anh Khiêm">✅ Duy trì mức tràn</button>
+        <button type="button" data-v="Mức nước thấp bất thường">⚠️ Mức thấp bất thường</button>
+      </div>
+      <label class="f">20 · Nhật ký &amp; nội dung bàn giao ca sau <small id="journalHint"></small></label>
+      <textarea id="journal" placeholder="Vd: Bình thường. Ca sau vận hành theo kế hoạch."></textarea>
+      <label class="f">21 · Mức độ cảnh báo ca trực <span class="req">*</span></label>
+      <div class="seg" id="alertSeg">
+        <button type="button" data-v="🟢 Bình thường - Vận hành an toàn, ổn định">🟢 Bình thường</button>
+        <button type="button" class="amber" data-v="🟡 Cần lưu ý - Có thiết bị chập chờn / đang khắc phục">🟡 Cần lưu ý</button>
+        <button type="button" class="red" data-v="🔴 Khẩn cấp - Sự cố nghiêm trọng, cần hỗ trợ ngay">🔴 Khẩn cấp</button>
+      </div>
+      <p class="draft" id="draftNote"></p>
+    </div>
+  </section>
+
+  <div class="nav">
+    <button type="button" class="btn-back" id="btnBack">← Quay lại</button>
+    <button type="button" class="btn-next" id="btnNext">Tiếp tục →</button>
+  </div>
+</div>
+
+<div class="wrap ok hidden" id="okWrap">
+  <div class="big">✅</div>
+  <h2>Đã gửi checklist!</h2>
+  <p id="okText"></p>
+  <p>Lượt sau chỉ cần mở lại link / quét QR — tên và số đo lần trước đã được nhớ sẵn.</p>
+  <button type="button" id="btnAgain">Gửi lượt kiểm tra tiếp theo</button>
+  <button type="button" class="ghost" id="btnView">Xem lại số vừa gửi</button>
+  <button type="button" class="ghost" id="btnRetry">🔄 Thử gửi các lượt đang chờ ngay</button>
+  <div id="okSummary" class="card hidden" style="text-align:left;margin-top:12px"></div>
+</div>
+
+<script>
+const SHIFTS = ['Ca 1 (12h30 – 13h30)','Ca 2 (16h15 – 17h15)','Ca 3 - Lượt 1 (22h00 – 23h00)','Ca 3 - Lượt 2 (04h30 – 05h30)'];
+const HP_ROT = {1:'Nghỉ dự phòng 12h30 T6 → 12h30 T7',2:'Nghỉ dự phòng 12h30 T7 → 12h30 CN',3:'Chạy liên tục T6 → CN'};
+const PUMPS = [
+ {k:'well', t:'15 · Bơm giếng LK12, LK13 → bể ngầm CLB', opts:['Chưa kiểm tra','Không chạy','Đang chạy LK12','Đang chạy LK13'], on:'wellOn', off:'wellOff'},
+ {k:'lake', t:'16 · Bơm cấp hồ 16, 17'}, // thẻ riêng lakeCard() — kiểm tra từng bơm
+ {k:'bd2p', t:'17 · Bơm cấp nhà BD2 & chòi bát giác', opts:['Chưa kiểm tra','Không chạy','Đang chạy'], on:'bd2PumpOn', off:'bd2PumpOff'},
+ {k:'cun', t:'18 · Bơm suối Cun', opts:['Chưa kiểm tra','Đang chạy','Dừng — chờ phao/timer (chưa đến ngưỡng chạy)','Không chạy','Chạy tay (Manual)'], on:'cunOn', off:'cunOff', note:'cunNote', notePh:'Ghi chú: ĐK từ xa, tắc bùn, reset…'},
+ {k:'bd1', t:'19 · Bơm nhà BD1 — 160kW', opts:['Chưa kiểm tra','Đang chạy','Dừng — chờ phao/timer (chưa đến ngưỡng chạy)','Không chạy','Chạy tay (Manual)'], on:'bd1On', off:'bd1Off', note:'bd1Note', notePh:'Ghi chú: tắc bùn, reset, chạy tay…'},
+];
+let step = 1; const TOTAL = 6;
+let S = { shift:'', name:'', handover:'Chưa nhận đủ bàn giao',
+  floatTest:'Chưa kiểm tra', booster:'Chưa kiểm tra',
+  hp:[{st:'Chưa kiểm tra',t:''},{st:'Chưa kiểm tra',t:''},{st:'Chưa kiểm tra',t:''}],
+  nightLight:'Chưa kiểm tra', server:'Chưa kiểm tra', led:'Chưa kiểm tra', logo:'Chưa kiểm tra',
+  lakeOutlet:'',
+  cunLevel:'',
+  alert:'', lake:{p1:'Chưa kiểm tra',p2:'Chưa kiểm tra'}, pumps:{} };
+let lastSaved = null;
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function showErr(m){ const e=$('#errBox'); e.textContent=m; e.style.display='block'; e.scrollIntoView({behavior:'smooth',block:'center'}); }
+function hideErr(){ $('#errBox').style.display='none'; }
+function segVal(id){ const b=document.querySelector('#'+id+' button.on'); return b?b.dataset.v:''; }
+function bindSeg(id, key, cb){
+  document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ 
+    document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    if(key) S[key]=b.dataset.v; saveDraft(); if(cb) cb(b.dataset.v);
+  });
+}
+function isCa3(){ return S.shift.indexOf('Ca 3')===0; }
+// Mục 1 để ở chế độ NGƯỢC: mặc định là "Chưa nhận đủ bàn giao" (xấu), không phải "Bình thường".
+// Nhân viên muốn ghi "đã nhận đủ" thì bắt buộc phải đọc và bấm chọn — bấm qua cho xong sẽ
+// ghi thành ca chưa nhận đủ, quản lý nhìn là thấy ngay. Ô ghi chú bắt buộc với cả 2 lựa chọn
+// xấu (chưa nhận đủ / có sự cố), và cuối ca cũng bắt buộc ghi bàn giao ca sau.
+function handoverIsOk(){ return S.handover === 'Đã nhận đủ bàn giao'; }
+function updateHandoverUI(){
+  const bad = !handoverIsOk();
+  document.getElementById('handoverNoteWrap').classList.toggle('hidden', !bad);
+  document.getElementById('handoverWarn').classList.toggle('hidden', !bad);
+  const lab = document.getElementById('handoverNoteLabel');
+  const note = document.getElementById('handoverNote');
+  if (S.handover === 'Có tồn đọng sự cố / Thiết bị đang theo dõi') {
+    lab.innerHTML = 'Ghi rõ sự cố tồn đọng <span class="req">*</span>';
+    note.placeholder = 'Vd: Đang sửa tín hiệu đèn xanh đỏ H6';
+  } else {
+    lab.innerHTML = 'Ghi rõ còn thiếu gì <span class="req">*</span>';
+    note.placeholder = 'Vd: Thiếu chìa khóa tủ kỹ thuật, chưa nhận sổ bàn giao';
+  }
+  const jh = document.getElementById('journalHint');
+  if (jh) jh.textContent = bad ? '— bắt buộc, vì ca này nhận bàn giao chưa đủ / có sự cố' : '';
+}
+
+// --- Stepper số nguyên (cm / °C): bấm +/−, không gõ chữ ---
+function stepper(field, elId, def){
+  S[field]=def;
+  const start = (def===''||def===null||def===undefined)?20:def;
+  const show=()=>{ document.getElementById(elId).textContent = (S[field]===''||S[field]===null)?'—':S[field]; };
+  document.querySelectorAll('.stepper[data-field="'+field+'"] button').forEach(b=>b.onclick=()=>{
+    let v = (S[field]===''||S[field]===null)? start : Number(S[field]);
+    v = Math.max(0, Math.min(200, v + Number(b.dataset.d)));
+    S[field]=v; show(); saveDraft();
+  });
+  show();
+}
+function hpStepper(i){
+  const box=document.createElement('div'); box.className='hp';
+  box.innerHTML='<h3>Máy số '+(i+1)+'</h3><p class="rot">Luân phiên cuối tuần: '+HP_ROT[i+1]+' · Dải cài đặt 50–62°C</p>'
+    +'<div class="seg c2" id="hpSt'+i+'">'
+    +'<button type="button" class="on na" data-v="Chưa kiểm tra">⬜ Chưa kiểm tra</button>'
+    +'<button type="button" data-v="ON - Đang chạy bình thường">▶ ON</button>'
+    +'<button type="button" data-v="OFF - Đang dừng/nghỉ">⏸ OFF</button>'
+    +'<button type="button" data-v="Báo lỗi Alarm">⚠️ Alarm</button></div>'
+    +'<label class="f" style="margin-top:12px">Nhiệt độ hiển thị (°C) <span class="req">*</span></label>'
+    +'<div class="stepper"><button type="button" data-d="-1">−</button><div class="val"><b id="hpT'+i+'">—</b><span>°C · <span id="hpMsg'+i+'"></span></span></div><button type="button" data-d="1">+</button></div>';
+  $('#hpList').appendChild(box);
+  box.querySelectorAll('#hpSt'+i+' button').forEach(b=>b.onclick=()=>{
+    box.querySelectorAll('#hpSt'+i+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    S.hp[i].st=b.dataset.v; checkHpWarn(); saveDraft();
+  });
+  box.querySelectorAll('#hpSt'+i+' button').forEach(b=>b.classList.toggle('on', b.dataset.v===S.hp[i].st));
+  const show=()=>{ $('#hpT'+i).textContent=(S.hp[i].t===''?'—':S.hp[i].t);
+    const m=$('#hpMsg'+i); if(S.hp[i].t===''){m.textContent='chưa nhập';m.className='';}
+    else if(S.hp[i].t<45){m.textContent='⚠️ thấp bất thường — kiểm tra ngay';m.className='temp-bad';}
+    else if(S.hp[i].t>=50&&S.hp[i].t<=62){m.textContent='✓ trong dải chuẩn';m.className='temp-ok';}
+    else{m.textContent='ngoài dải cài đặt 50–62°C';m.className='temp-bad';}
+    checkHpWarn(); };
+  box.querySelectorAll('.stepper button').forEach(b=>b.onclick=()=>{
+    let v=(S.hp[i].t===''?'':Number(S.hp[i].t)); v=(v===''?(S.hp[i].st.indexOf('OFF')===0?20:55):v);
+    v=Math.max(20,Math.min(75,v+Number(b.dataset.d))); S.hp[i].t=v; show(); saveDraft();
+  });
+  show();
+}
+function checkHpWarn(){
+  const w=$('#hpWarn'); const bad=S.hp.map((h,i)=>({h,i})).filter(x=>x.h.st.indexOf('Alarm')>=0||(x.h.t!==''&&x.h.t<45));
+  if(!bad.length){w.classList.add('hidden');return;}
+  w.classList.remove('hidden');
+  w.innerHTML='⚠️ <b>'+bad.map(x=>'Máy '+(x.i+1)+(x.h.st.indexOf('Alarm')>=0?' báo Alarm':' nhiệt độ '+x.h.t+'°C (< 45°C)')).join(' · ')+'</b> — kiểm tra máy và báo quản lý ngay. Vẫn gửi được checklist, nhớ chọn mức cảnh báo 🟡/🔴 ở bước cuối.';
+}
+// Mục 16 làm lại hoàn toàn: kiểm tra RIÊNG từng bơm, mỗi bơm có giờ BẬT/TẮT của chính nó.
+// Không còn nút chung chung "Đang chạy" / "Chạy luân phiên" — bơm luân phiên thì giờ của
+// 2 bơm khác nhau, nhìn vào giờ là thấy luân phiên, khỏi ghi chú thêm.
+function lakePumpBlock(n){
+  if(!S.lake) S.lake={p1:'Chưa kiểm tra',p2:'Chưa kiểm tra'};
+  const key = n===1 ? 'p1' : 'p2';
+  const cur = (S.lake[key]==='Không chạy'||S.lake[key]==='Đang chạy') ? S.lake[key] : 'Chưa kiểm tra';
+  S.lake[key]=cur;
+  return '<label class="f">Bơm '+n+' — hồ 16, 17</label>'
+    +'<div class="seg" id="seg-lakeP'+n+'">'
+    +['Chưa kiểm tra','Không chạy','Đang chạy'].map(o=>'<button type="button" class="'+(o===cur?'on'+(o==='Chưa kiểm tra'?' na':''):'')+'" data-v="'+o+'">'+(o==='Chưa kiểm tra'?'⬜ ':o==='Đang chạy'?'▶ ':'')+o+'</button>').join('')+'</div>'
+    +'<div class="time-row'+(cur==='Đang chạy'?'':' hidden')+'" id="time-lakeP'+n+'" style="margin-top:10px"><div><label>Giờ BẬT <span style="color:var(--red)">*</span></label><input type="time" id="lakeP'+n+'On"></div><div><label>Giờ TẮT <small>(để trống nếu chưa tắt)</small></label><input type="time" id="lakeP'+n+'Off"></div></div>';
+}
+function lakeCard(){
+  if(!S.lake) S.lake={p1:'Chưa kiểm tra',p2:'Chưa kiểm tra'};
+  const box=document.createElement('div'); box.className='card'; box.style.padding='14px';
+  box.innerHTML='<label class="f" style="margin-top:0">16 · Bơm cấp hồ 16, 17 — kiểm tra từng bơm</label>'
+    +'<p class="hint" style="margin-bottom:12px">Nhìn tận mắt từng bơm rồi bấm: bơm nào đang chạy thì ghi giờ BẬT của đúng bơm đó, tắt rồi mới ghi giờ TẮT. Bơm luân phiên thì giờ 2 bơm khác nhau — đó chính là bằng chứng luân phiên.</p>'
+    +lakePumpBlock(1)+lakePumpBlock(2);
+  $('#pumpList').appendChild(box);
+  [1,2].forEach(n=>{
+    const key=n===1?'p1':'p2';
+    document.querySelectorAll('#seg-lakeP'+n+' button').forEach(b=>b.onclick=()=>{
+      document.querySelectorAll('#seg-lakeP'+n+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+      S.lake[key]=b.dataset.v;
+      const running=b.dataset.v==='Đang chạy';
+      document.getElementById('time-lakeP'+n).classList.toggle('hidden', !running);
+      if(!running){ document.getElementById('lakeP'+n+'On').value=''; document.getElementById('lakeP'+n+'Off').value=''; }
+      saveDraft();
+    });
+  });
+}
+function pumpCard(p){
+  const box=document.createElement('div'); box.className='card'; box.style.padding='14px';
+  const cur = (S.pumps[p.k] && p.opts.indexOf(S.pumps[p.k])>=0) ? S.pumps[p.k] : p.opts[0];
+  S.pumps[p.k]=cur;
+  box.innerHTML='<label class="f" style="margin-top:0">'+p.t+'</label><div class="seg" id="seg-'+p.k+'">'
+    +p.opts.map((o)=>'<button type="button" class="'+(o===cur?'on'+(o===p.opts[0]?' na':''):'')+'" data-v="'+o+'">'+o+(p.subs&&p.subs[o]?'<span class="s">'+p.subs[o]+'</span>':'')+'</button>').join('')+'</div>'
+    +'<div class="time-row hidden" id="time-'+p.k+'" style="margin-top:10px"><div><label>Giờ BẬT</label><input type="time" id="'+p.on+'"></div><div><label>Giờ TẮT</label><input type="time" id="'+p.off+'"></div></div>'
+    +(p.note?'<div style="margin-top:10px"><input type="text" id="'+p.note+'" placeholder="'+p.notePh+'"></div>':'');
+  $('#pumpList').appendChild(box);
+  const showTimeDetail=(v)=>{
+    const needTime = v!=='Chưa kiểm tra' && v!=='Không chạy';
+    document.getElementById('time-'+p.k).classList.toggle('hidden', !needTime);
+    if(!needTime){ document.getElementById(p.on).value=''; document.getElementById(p.off).value=''; }
+  };
+  showTimeDetail(cur);
+  box.querySelectorAll('#seg-'+p.k+' button').forEach(b=>b.onclick=()=>{
+    box.querySelectorAll('#seg-'+p.k+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    S.pumps[p.k]=b.dataset.v;
+    showTimeDetail(b.dataset.v);
+    saveDraft();
+  });
+}
+
+function renderStep(){
+  $$('.step').forEach(s=>s.classList.toggle('hidden', Number(s.dataset.step)!==step));
+  $('#barFill').style.width=(step/TOTAL*100)+'%';
+  $('#stepLabel').textContent='Bước '+step+' / '+TOTAL;
+  $('#btnBack').style.visibility=step===1?'hidden':'visible';
+  $('#btnNext').textContent=step===TOTAL?'📤 Gửi checklist':'Tiếp tục →';
+  $('#bd2Block').classList.toggle('hidden', !isCa3());
+  $('#bd2Skip').classList.toggle('hidden', isCa3());
+  $('#lakeBlock').classList.toggle('hidden', !isCa3());
+  window.scrollTo({top:0});
+  hideErr();
+}
+function validateStep(){
+  if(step===1){
+    if(!S.shift) return 'Chưa chọn ca trực.';
+    if(!S.name) return 'Chưa chọn người kiểm tra.';
+    if(S.name==='Khác' && !$('#nameOther').value.trim()) return 'Gõ tên người kiểm tra vào ô “Khác”.';
+  }
+  if(step===2){
+    if(!handoverIsOk() && !$('#handoverNote').value.trim()) return S.handover === 'Có tồn đọng sự cố / Thiết bị đang theo dõi' ? 'Ca trước có sự cố tồn đọng — ghi rõ sự cố để ca sau theo dõi.' : 'Đang ghi là CHƯA nhận đủ bàn giao — ghi rõ còn thiếu gì, hoặc bấm chọn “Đã nhận đủ” nếu thực tế đã nhận đủ.';
+    if(S.floatTest==='Chưa kiểm tra') return 'Chưa kiểm tra phao điện bể mái — nhấc thử phao rồi bấm chọn kết quả.';
+    if(S.booster==='Chưa kiểm tra') return 'Chưa kiểm tra bơm tăng áp nước lạnh mái CLH — bấm chọn trạng thái thực tế.';
+    if(S.tankUnder===''||S.tankUnder===null) return 'Chưa nhập mực nước bể ngầm CLH — bấm + để chỉnh số cm.';
+    if(S.tankRoof===''||S.tankRoof===null) return 'Chưa nhập mực nước bể mái CLH.';
+  }
+  if(step===3){
+    for(let i=0;i<3;i++){ if(S.hp[i].st==='Chưa kiểm tra') return 'Chưa kiểm tra Heat Pump số '+(i+1)+' — bấm chọn ON / OFF / Alarm.'; if(S.hp[i].t===''||S.hp[i].t===null) return 'Chưa nhập nhiệt độ Heat Pump số '+(i+1)+' — bấm + để chỉnh.'; }
+  }
+  if(step===5){
+    for(const pp of PUMPS){ if(pp.k==='lake') continue; if(!S.pumps[pp.k] || S.pumps[pp.k]==='Chưa kiểm tra') return 'Chưa kiểm tra: '+pp.t+' — bấm chọn trạng thái thực tế.'; }
+    if(S.lake.p1==='Chưa kiểm tra') return 'Chưa kiểm tra Bơm 1 hồ 16, 17 — bấm chọn Không chạy / Đang chạy.';
+    if(S.lake.p2==='Chưa kiểm tra') return 'Chưa kiểm tra Bơm 2 hồ 16, 17 — bấm chọn Không chạy / Đang chạy.';
+    if(S.lake.p1==='Đang chạy' && !document.getElementById('lakeP1On').value) return 'Bơm 1 hồ 16, 17 đang chạy — phải ghi giờ BẬT.';
+    if(S.lake.p2==='Đang chạy' && !document.getElementById('lakeP2On').value) return 'Bơm 2 hồ 16, 17 đang chạy — phải ghi giờ BẬT.';
+    const onReq=[['well','Bơm giếng LK12, LK13','wellOn'],['bd2p','Bơm BD2 & chòi bát giác','bd2PumpOn'],['cun','Bơm suối Cun','cunOn'],['bd1','Bơm BD1 160kW','bd1On']];
+    for(const [k,label,onId] of onReq){ const v=S.pumps[k]; if(v && (/Đang chạy/.test(v)||v.indexOf('Chạy tay')>=0) && !document.getElementById(onId).value) return label+' đang chạy — phải ghi giờ BẬT.'; }
+  }
+  if(step===6){
+    if(isCa3() && !S.lakeOutlet) return 'Chưa chọn kết quả vệ sinh cửa xả hồ 16, 17.';
+    if(!S.cunLevel) return 'Chưa chọn mức nước suối Cun — bấm chọn kết quả thực tế.';
+    if(!S.alert) return 'Chưa chọn mức độ cảnh báo ca trực — bấm chọn 🟢 / 🟡 / 🔴.';
+    if(!handoverIsOk() && !$('#journal').value.trim()) return 'Ca này nhận bàn giao chưa đủ / có sự cố tồn đọng — cuối ca bắt buộc ghi bàn giao cho ca sau (mục 20), không để trống.';
+  }
+  if(step===4){
+    if(isCa3() && (S.bd2===''||S.bd2===null)) return 'Ca 3 phải nhập mực nước bể BD2.';
+    if(isCa3() && (S.nhaTap===''||S.nhaTap===null)) return 'Ca 3 phải nhập mực nước bể Nhà tập.';
+    if(S.nightLight==='Chưa kiểm tra'||!S.nightLight) return 'Chưa kiểm tra đèn sân golf — bấm chọn trạng thái thực tế.';
+    if(S.nightLight==='Có cột phải bật/tắt thủ công hoặc lỗi' && !$('#lightFault').value.trim()) return 'Ghi rõ cột đèn lỗi, vd: 16E-02, SGA-01.';
+    if(S.server==='Chưa kiểm tra'||!S.server) return 'Chưa kiểm tra Server & phần mềm điều khiển đèn — bấm chọn trạng thái thực tế.';
+    if(S.led==='Chưa kiểm tra'||!S.led) return 'Chưa kiểm tra đèn LED hắt CLH — bấm chọn trạng thái thực tế.';
+    if(S.logo==='Chưa kiểm tra'||!S.logo) return 'Chưa kiểm tra đèn Logo cổng — bấm chọn trạng thái thực tế.';
+  }
+  return '';
+}
+
+// --- Lưu nháp trên máy (mất mạng / tắt app vẫn còn) ---
+function saveDraft(){ try{ const gv=id=>{ const el=document.getElementById(id); return el?el.value:''; }; localStorage.setItem('checklist-draft-v2', JSON.stringify({S, nameOther:$('#nameOther').value, journal:$('#journal').value, handoverNote:$('#handoverNote').value, lakeP1On:gv('lakeP1On'), lakeP1Off:gv('lakeP1Off'), lakeP2On:gv('lakeP2On'), lakeP2Off:gv('lakeP2Off'), cunNote:gv('cunNote'), bd1Note:gv('bd1Note')})); $('#draftNote').textContent='Đã lưu nháp trên máy này.'; }catch(e){} }
+function loadDraft(){ try{ const d=JSON.parse(localStorage.getItem('checklist-draft-v2')||'null'); if(!d) return; Object.assign(S, d.S||{}); window._draft=d; if(d.nameOther) $('#nameOther').value=d.nameOther; if(d.journal) $('#journal').value=d.journal; if(d.handoverNote) $('#handoverNote').value=d.handoverNote; }catch(e){} }
+
+function lakeCountFromStatus(){ const n=(S.lake.p1==='Đang chạy'?1:0)+(S.lake.p2==='Đang chạy'?1:0); if(n===0) return 'Không chạy (0 bơm)'; if(n===1) return '1 bơm (Bơm '+(S.lake.p1==='Đang chạy'?'1':'2')+')'; return '2 bơm (Bơm 1 & 2)'; }
+function collect(){
+  const name = S.name==='Khác' ? $('#nameOther').value.trim() : S.name;
+  const t = id => { const el=document.getElementById(id); return el?el.value:''; };
+  return { shift:S.shift, name:name, handover:S.handover, handoverNote:$('#handoverNote').value.trim(),
+    tankUnder:S.tankUnder, tankRoof:S.tankRoof, floatTest:S.floatTest, booster:S.booster,
+    hp1Status:S.hp[0].st, hp1Temp:S.hp[0].t, hp2Status:S.hp[1].st, hp2Temp:S.hp[1].t, hp3Status:S.hp[2].st, hp3Temp:S.hp[2].t,
+    bd2:S.bd2, nhaTap:S.nhaTap, nightLight:S.nightLight, lightFault:$('#lightFault').value.trim(),
+    server:S.server, led:S.led, ledFault:$('#ledFault').value.trim(), logo:S.logo,
+    wellPump:S.pumps.well, wellOn:t('wellOn'), wellOff:t('wellOff'),
+    lakeP1Status:S.lake.p1, lakeP1On:t('lakeP1On'), lakeP1Off:t('lakeP1Off'),
+    lakeP2Status:S.lake.p2, lakeP2On:t('lakeP2On'), lakeP2Off:t('lakeP2Off'),
+    lakeLevel:S.lakeLevel, lakePumpCount:lakeCountFromStatus(),
+    bd2Pump:S.pumps.bd2p, bd2PumpOn:t('bd2PumpOn'), bd2PumpOff:t('bd2PumpOff'),
+    cunPump:S.pumps.cun, cunOn:t('cunOn'), cunOff:t('cunOff'), cunNote:t('cunNote'),
+    bd1Pump:S.pumps.bd1, bd1On:t('bd1On'), bd1Off:t('bd1Off'), bd1Note:t('bd1Note'),
+    lakeOutlet:S.lakeOutlet, cunLevel:S.cunLevel, journal:$('#journal').value.trim(), alert:S.alert };
+}
+
+
+// ---- Chạy cả khi mất mạng ----
+// Nguyên nhân treo: trước đây init() gọi thẳng google.script.run. Khi mất mạng
+// (hoặc mở file ngoài Apps Script) lời gọi đó ném lỗi, init chết giữa chừng,
+// form không hiện. Cách sửa: mọi lời gọi server đều qua serverCall() — có guard,
+// có timeout, không bao giờ làm chết form. Gửi lúc mất mạng thì xếp hàng trong
+// máy (localStorage), có mạng app tự gửi lên Sheet.
+const OUTBOX_KEY='checklist-outbox-v2';
+const WEBAPP_URL_KEY='checklist-webapp-url';
+const SAVE_FN='checklistSaveChecklist', LAST_FN='checklistGetLastValues', TODAY_FN='checklistGetTodaySummary';
+function hasServer(){ try{ return typeof google!=='undefined' && google.script && google.script.run; }catch(e){ return false; } }
+function getWebappUrl(){ try{ return localStorage.getItem(WEBAPP_URL_KEY)||''; }catch(e){ return ''; } }
+function fetchWithTimeout(url, opts, ms){
+  const ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const timer=setTimeout(function(){ if(ctrl) ctrl.abort(); }, ms||10000);
+  const o=Object.assign({}, opts||{});
+  if(ctrl) o.signal=ctrl.signal;
+  return fetch(url, o).then(function(r){ clearTimeout(timer); return r; }).catch(function(e){ clearTimeout(timer); throw e; });
+}
+// Gọi server: trong Apps Script thì dùng google.script.run; mở file riêng thì
+// dùng fetch POST/GET tới link /exec đã lưu (xem ô "Chưa có link đồng bộ" bên dưới).
+function serverCall(fnName, arg, timeoutMs){
+  if(hasServer()){
+    return new Promise(function(resolve, reject){
+      let done=false;
+      const timer=setTimeout(function(){ if(!done){ done=true; reject(new Error('timeout')); } }, timeoutMs||8000);
+      try{
+        const runner=google.script.run
+          .withSuccessHandler(function(r){ if(!done){ done=true; clearTimeout(timer); resolve(r); } })
+          .withFailureHandler(function(e){ if(!done){ done=true; clearTimeout(timer); reject(e||new Error('server-error')); } });
+        if(arg===undefined) runner[fnName](); else runner[fnName](arg);
+      }catch(e){ clearTimeout(timer); reject(e); }
+    });
+  }
+  const url=getWebappUrl();
+  if(!url) return Promise.reject(new Error('no-url'));
+  if(fnName===SAVE_FN){
+    const payload=Object.assign({form:'checklist'}, arg||{});
+    return fetchWithTimeout(url, {method:'POST', body:JSON.stringify(payload), headers:{'Content-Type':'text/plain;charset=utf-8'}}, timeoutMs||20000)
+      .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+      .then(function(j){ if(j && j.ok===false) throw new Error(j.error||'server-error'); return j; });
+  }
+  const action=fnName===TODAY_FN?'today':'last';
+  const sep=url.indexOf('?')>=0?'&':'?';
+  return fetchWithTimeout(url+sep+'action='+action, {method:'GET'}, timeoutMs||8000)
+    .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); });
+}
+function getOutbox(){ try{ return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]'); }catch(e){ return []; } }
+function setOutbox(a){ try{ localStorage.setItem(OUTBOX_KEY, JSON.stringify(a)); }catch(e){} updateOutboxUI(); }
+function queueSubmission(data){ const b=getOutbox(); b.push({id:'q'+Date.now()+'-'+Math.floor(Math.random()*1e6), savedAt:new Date().toISOString(), data:data}); setOutbox(b); }
+function updateOutboxUI(){
+  const n=getOutbox().length;
+  const note=document.getElementById('outboxNote');
+  if(note) note.textContent='⏳ Đang chờ gửi khi có mạng: '+n+' lượt — đã lưu an toàn trên máy này, không mất.';
+  const bar=document.getElementById('outboxBar');
+  if(bar) bar.classList.toggle('hidden', n===0);
+}
+function updateNetUI(){
+  const off=!navigator.onLine;
+  const ob=document.getElementById('offlineBar');
+  if(ob) ob.classList.toggle('hidden', !off);
+  const us=document.getElementById('urlSetup');
+  if(us) us.classList.toggle('hidden', hasServer() || !!getWebappUrl());
+  updateOutboxUI();
+}
+// Gửi lần lượt các lượt đang chờ; gặp lỗi thì dừng ở đó, thử lại sau — không mất dữ liệu.
+function flushOutbox(){
+  if(!getOutbox().length || !navigator.onLine) return Promise.resolve(0);
+  let sent=0;
+  const next=function(){
+    const item=getOutbox()[0];
+    if(!item){ updateOutboxUI(); return Promise.resolve(sent); }
+    return serverCall(SAVE_FN, item.data, 20000).then(function(){
+      sent++;
+      setOutbox(getOutbox().slice(1));
+      return next();
+    }).catch(function(){ updateOutboxUI(); return sent; });
+  };
+  return next();
+}
+window.addEventListener('online', function(){
+  updateNetUI();
+  flushOutbox().then(function(n){
+    if(n>0 && !document.getElementById('okWrap').classList.contains('hidden') && getOutbox().length===0){
+      document.getElementById('okText').textContent='Đã gửi hết các lượt chờ lên Sheet.';
+    }
+  });
+});
+window.addEventListener('offline', updateNetUI);
+
+function init(){
+  loadDraft();
+  updateNetUI();
+  // Nháp cũ (trước khi đổi mục 1) còn giá trị 'Bình thường...' thì về mặc định mới.
+  if(['Chưa nhận đủ bàn giao','Đã nhận đủ bàn giao','Có tồn đọng sự cố / Thiết bị đang theo dõi'].indexOf(S.handover)<0) S.handover='Chưa nhận đủ bàn giao';
+  // Các lựa chọn cũ đã bỏ (mục 16 làm lại theo từng bơm; bỏ nút 'Auto' ở 18/19 và 'Tự động tốt' cũ ở mục 5) → về 'Chưa kiểm tra' để nhân viên chọn lại.
+  if(S.nightLight==='Đã bật/tắt hoàn toàn theo lịch tự động') S.nightLight='Chưa kiểm tra';
+  if(!S.lake) S.lake={p1:'Chưa kiểm tra',p2:'Chưa kiểm tra'};
+  if(S.booster==='Tự động tốt') S.booster='Chưa kiểm tra';
+  if(S.pumps){ if(S.pumps.bd2p==='Tự động') S.pumps.bd2p='Chưa kiểm tra'; if(S.pumps.cun==='Tự động (Auto)'||S.pumps.cun==='Auto theo phao/timer') S.pumps.cun='Chưa kiểm tra'; if(S.pumps.bd1==='Tự động (Auto)'||S.pumps.bd1==='Auto theo phao/timer') S.pumps.bd1='Chưa kiểm tra'; }
+  // Ca + tên
+  bindSeg('shiftSeg','shift',()=>renderStep());
+  const names=['Đinh Văn Hậu','Nguyễn Đức Phong','Hoàng Việt Hoàng','Phan Trọng Trí','Nguyễn Quang Phú','Khác'];
+  $('#nameSeg').innerHTML=names.map(n=>'<button type="button" data-v="'+n+'">'+n+'</button>').join('');
+  bindSeg('nameSeg','name',v=>{ $('#nameOtherWrap').classList.toggle('hidden', v!=='Khác'); });
+  bindSeg('handoverSeg','handover',()=>updateHandoverUI());
+  bindSeg('floatSeg','floatTest'); bindSeg('boosterSeg','booster');
+  bindSeg('nightSeg','nightLight',v=>$('#lightFaultWrap').classList.toggle('hidden', v!=='Có cột phải bật/tắt thủ công hoặc lỗi'));
+  bindSeg('serverSeg','server'); bindSeg('ledSeg','led',v=>$('#ledFaultWrap').classList.toggle('hidden', v.indexOf('Lỗi')<0));
+  bindSeg('logoSeg','logo'); bindSeg('lakeOutletSeg','lakeOutlet');
+  bindSeg('cunLevelSeg','cunLevel'); bindSeg('alertSeg','alert');
+  // Không gợi ý sẵn trạng thái đèn theo giờ nữa — mọi mục kiểm tra đều bắt đầu ở “Chưa kiểm tra”.
+  // Stepper + Heat Pump + Bơm
+  stepper('tankUnder','tankUnderVal',''); stepper('tankRoof','tankRoofVal','');
+  stepper('bd2','bd2Val',''); stepper('nhaTap','nhaTapVal',''); stepper('lakeLevel','lakeLevelVal','');
+  for(let i=0;i<3;i++) hpStepper(i);
+  PUMPS.forEach(p=>{ if(p.k==='lake') lakeCard(); else pumpCard(p); });
+  if(window._draft){ ['lakeP1On','lakeP1Off','lakeP2On','lakeP2Off','cunNote','bd1Note'].forEach(id=>{ const el=document.getElementById(id); if(el && window._draft[id]) el.value=window._draft[id]; }); }
+  // Khôi phục lựa chọn đã lưu trong nháp
+  const restore=(id,val)=>{ if(!val) return; document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on', b.dataset.v===val)); };
+  restore('shiftSeg',S.shift); restore('nameSeg',S.name); restore('handoverSeg',S.handover);
+  restore('floatSeg',S.floatTest); restore('boosterSeg',S.booster);
+  restore('nightSeg',S.nightLight); restore('serverSeg',S.server); restore('ledSeg',S.led); restore('logoSeg',S.logo);
+  restore('alertSeg',S.alert); restore('cunLevelSeg',S.cunLevel); restore('lakeOutletSeg',S.lakeOutlet);
+  if(S.name==='Khác') $('#nameOtherWrap').classList.remove('hidden');
+  updateHandoverUI();
+  // Dữ liệu lần trước từ Sheet (số đo, tên) — chỉ điền khi chưa có nháp
+  // Dữ liệu lần trước / lượt đã gửi hôm nay — chỉ để tham khảo, mất mạng thì bỏ qua, form vẫn chạy.
+  serverCall(LAST_FN, undefined, 6000).then(function(last){
+    if(!last) return;
+    // Không điền sẵn tên / số đo từ ca trước nữa — tên phải bấm chọn, số đo phải đo lại rồi bấm +/−.
+    if(last.lastShift) $('#todayBox').innerHTML='Lượt gần nhất: <b>'+last.lastShift+'</b> · '+last.lastTime+' · '+(last.name||'');
+  }).catch(function(){ /* ngoại tuyến: bỏ qua */ });
+  serverCall(TODAY_FN, undefined, 6000).then(function(s){
+    const order=['Ca 1 (12h30 – 13h30)','Ca 2 (16h15 – 17h15)','Ca 3 - Lượt 1 (22h00 – 23h00)','Ca 3 - Lượt 2 (04h30 – 05h30)'];
+    $('#todayBox').innerHTML='Hôm nay '+s.today+': '+order.map(c=>' '+(s.done[c]?'✅':'⬜')+' '+c.replace(' (',' · ').replace(')','')).join('<br>');
+  }).catch(function(){
+    $('#todayBox').innerHTML='📶 Ngoại tuyến — không tải được lượt đã gửi hôm nay, vẫn điền được bình thường.';
+  });
+
+  $('#btnBack').onclick=()=>{ if(step>1){ step--; renderStep(); } };
+  const saveUrlBtn=$('#saveUrlBtn');
+  if(saveUrlBtn) saveUrlBtn.onclick=()=>{
+    const v=($('#webappUrl').value||'').trim();
+    if(!v || v.indexOf('/macros/s/')<0){ showErr('Link chưa đúng — dán link Web App kết thúc bằng /exec.'); return; }
+    try{ localStorage.setItem(WEBAPP_URL_KEY, v); }catch(e){}
+    hideErr(); updateNetUI(); if(navigator.onLine) flushOutbox();
+  };
+  $('#btnNext').onclick=()=>{
+    hideErr();
+    const err=validateStep(); if(err){ showErr(err); return; }
+    if(step<TOTAL){ step++; renderStep(); return; }
+    const btn=$('#btnNext'); btn.disabled=true; btn.textContent='Đang gửi…';
+    const data=collect();
+    const finishQueued=()=>{
+      lastSaved={res:null, data:data};
+      try{ localStorage.removeItem('checklist-draft-v2'); }catch(e){}
+      $('#formWrap').classList.add('hidden'); $('#okWrap').classList.remove('hidden');
+      $('#okText').textContent='📶 Đã lưu trên máy này (đang ngoại tuyến hoặc chưa gửi được). Có mạng app sẽ tự gửi lên Sheet — hiện còn '+getOutbox().length+' lượt chờ gửi.';
+      $('#okSummary').classList.add('hidden');
+      btn.disabled=false; btn.textContent='📤 Gửi checklist';
+      updateOutboxUI();
+      window.scrollTo({top:0});
+    };
+    const finishSent=(res)=>{
+      lastSaved={res:res, data:data};
+      try{ localStorage.removeItem('checklist-draft-v2'); }catch(e){}
+      $('#formWrap').classList.add('hidden'); $('#okWrap').classList.remove('hidden');
+      $('#okText').textContent=res.shift+' · '+res.name+' · '+res.time+' · đã lưu dòng '+res.row+' trong tab Form Responses 1.';
+      btn.disabled=false; btn.textContent='📤 Gửi checklist';
+      window.scrollTo({top:0});
+    };
+    if(!navigator.onLine || !hasServer() && !getWebappUrl()){
+      queueSubmission(data);
+      finishQueued();
+      return;
+    }
+    serverCall(SAVE_FN, data, 20000).then(finishSent).catch(function(){
+      // Gửi lỗi (mất mạng giữa chừng, server chậm…) → xếp hàng, không mất dữ liệu.
+      queueSubmission(data);
+      finishQueued();
+    });
+  };
+  $('#btnAgain').onclick=()=>{ location.reload(); };
+  $('#btnRetry').onclick=()=>{
+    const b=$('#btnRetry'); b.disabled=true; b.textContent='Đang thử gửi…';
+    flushOutbox().then(function(){
+      b.disabled=false; b.textContent='🔄 Thử gửi các lượt đang chờ ngay';
+      const left=getOutbox().length;
+      $('#okText').textContent = left ? ('Còn '+left+' lượt chờ gửi — kiểm tra mạng rồi thử lại.') : 'Đã gửi hết các lượt chờ lên Sheet.';
+      updateOutboxUI();
+    });
+  };
+  $('#btnView').onclick=()=>{
+    if(!lastSaved) return; const d=lastSaved.data;
+    $('#okSummary').classList.remove('hidden');
+    $('#okSummary').innerHTML='<b>'+d.shift+' · '+d.name+'</b><br>Bể ngầm CLH: '+d.tankUnder+' cm · Bể mái: '+d.tankRoof+' cm<br>Heat Pump: '+d.hp1Temp+'°C / '+d.hp2Temp+'°C / '+d.hp3Temp+'°C<br>'+(d.bd2!==''?'Bể BD2: '+d.bd2+' cm · Nhà tập: '+d.nhaTap+' cm<br>':'')+'Cảnh báo: '+d.alert+(d.journal?'<br>Bàn giao: '+d.journal:'');
+  };
+  renderStep();
+  updateNetUI();
+  if(navigator.onLine) flushOutbox();
+}
+document.addEventListener('DOMContentLoaded', function(){ try{ init(); }catch(e){ try{ renderStep(); }catch(e2){} } });
+</script>
+</body>
+</html>
