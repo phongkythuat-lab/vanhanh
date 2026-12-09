@@ -263,7 +263,7 @@
   <p id="okText"></p>
   <p>Lượt sau chỉ cần mở lại link / quét QR — tên và số đo lần trước đã được nhớ sẵn.</p>
   <button type="button" id="btnAgain">Gửi lượt kiểm tra tiếp theo</button>
-  <button type="button" class="ghost" id="btnView">Xem lại số vừa gửi</button>
+  <button type="button" class="ghost" id="btnView">Ẩn / hiện tóm tắt vừa gửi</button>
   <button type="button" class="ghost" id="btnRetry">🔄 Thử gửi các lượt đang chờ ngay</button>
   <div id="okSummary" class="card hidden" style="text-align:left;margin-top:12px"></div>
 </div>
@@ -502,6 +502,27 @@ function collect(){
 }
 
 
+function escHtml(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function pumpText(st, on, off){ if(!st) return ''; var s=st; if(on||off) s+=' ('+(on||'?')+' \u2013 '+(off||'\u0111ang ch\u1ea1y')+')'; return s; }
+function cm(v){ return (v===''||v==null)?'':v+' cm'; }
+function buildFullSummary(d, statusLine){
+  var r=function(l,v){ if(v==null||v==='') return ''; return '<div style="margin:3px 0"><b>'+l+':</b> '+escHtml(v)+'</div>'; };
+  var h='<b>'+escHtml(d.shift)+' \u00b7 '+escHtml(d.name)+'</b>';
+  if(statusLine) h+='<br>'+escHtml(statusLine);
+  h+='<hr style="margin:8px 0">';
+  h+='<b>1 \u00b7 B\u00e0n giao</b>'+r('Nh\u1eadn b\u00e0n giao', d.handover)+r('S\u1ef1 c\u1ed1 t\u1ed3n \u0111\u1ecdng', d.handoverNote);
+  h+='<b>2\u201310 \u00b7 N\u01b0\u1edbc &amp; Heat Pump</b>'+r('B\u1ec3 ng\u1ea7m CLH', cm(d.tankUnder))+r('B\u1ec3 m\u00e1i CLH', cm(d.tankRoof))+r('Phao \u0111i\u1ec7n b\u1ec3 m\u00e1i', d.floatTest)+r('B\u01a1m t\u0103ng \u00e1p', d.booster)+r('Heat Pump 1', d.hp1Status+((d.hp1Temp!==''&&d.hp1Temp!=null)?' \u00b7 '+d.hp1Temp+'\u00b0C':''))+r('Heat Pump 2', d.hp2Status+((d.hp2Temp!==''&&d.hp2Temp!=null)?' \u00b7 '+d.hp2Temp+'\u00b0C':''))+r('Heat Pump 3', d.hp3Status+((d.hp3Temp!==''&&d.hp3Temp!=null)?' \u00b7 '+d.hp3Temp+'\u00b0C':''))+r('B\u1ec3 BD2', cm(d.bd2))+r('B\u1ec3 Nh\u00e0 t\u1eadp', cm(d.nhaTap));
+  h+='<b>11\u201314 \u00b7 \u0110\u00e8n</b>'+r('\u0110\u00e8n s\u00e2n golf', d.nightLight)+r('C\u1ed9t \u0111\u00e8n l\u1ed7i', d.lightFault)+r('Server \u0111\u00e8n', d.server)+r('\u0110\u00e8n LED CLH', d.led)+r('V\u1ecb tr\u00ed LED l\u1ed7i', d.ledFault)+r('\u0110\u00e8n Logo', d.logo);
+  h+='<b>15 \u00b7 B\u01a1m gi\u1ebfng LK12, LK13</b>'+r('Tr\u1ea1ng th\u00e1i', pumpText(d.wellPump, d.wellOn, d.wellOff));
+  h+='<b>16 \u00b7 B\u01a1m c\u1ea5p h\u1ed3 16, 17</b>'+r('S\u1ed1 b\u01a1m \u0111ang ch\u1ea1y', d.lakePumpCount)+r('M\u1ef1c n\u01b0\u1edbc h\u1ed3', cm(d.lakeLevel))+r('B\u01a1m 1', pumpText(d.lakeP1Status, d.lakeP1On, d.lakeP1Off))+r('B\u01a1m 2', pumpText(d.lakeP2Status, d.lakeP2On, d.lakeP2Off))+r('V\u1ec7 sinh c\u1eeda x\u1ea3 h\u1ed3', d.lakeOutlet);
+  h+='<b>17 \u00b7 B\u01a1m c\u1ea5p nh\u00e0 BD2 &amp; ch\u00f2i b\u00e1t gi\u00e1c</b>'+r('Tr\u1ea1ng th\u00e1i', pumpText(d.bd2Pump, d.bd2PumpOn, d.bd2PumpOff));
+  h+='<b>18 \u00b7 B\u01a1m su\u1ed1i Cun</b>'+r('Tr\u1ea1ng th\u00e1i', pumpText(d.cunPump, d.cunOn, d.cunOff))+r('M\u1ee9c n\u01b0\u1edbc su\u1ed1i Cun', d.cunLevel)+r('Ghi ch\u00fa', d.cunNote);
+  h+='<b>19 \u00b7 B\u01a1m nh\u00e0 BD1 \u2014 160kW</b>'+r('Tr\u1ea1ng th\u00e1i', pumpText(d.bd1Pump, d.bd1On, d.bd1Off))+r('Ghi ch\u00fa', d.bd1Note);
+  h+='<b>20\u201321 \u00b7 B\u00e0n giao &amp; c\u1ea3nh b\u00e1o</b>'+r('Nh\u1eadt k\u00fd / b\u00e0n giao ca sau', d.journal)+r('M\u1ee9c c\u1ea3nh b\u00e1o', d.alert);
+  return h;
+}
+function showFullSummary(d, statusLine){ var el=document.getElementById('okSummary'); if(!el) return; el.innerHTML=buildFullSummary(d, statusLine); el.classList.remove('hidden'); }
+
 // ---- Chạy cả khi mất mạng ----
 // Nguyên nhân treo: trước đây init() gọi thẳng google.script.run. Khi mất mạng
 // (hoặc mở file ngoài Apps Script) lời gọi đó ném lỗi, init chết giữa chừng,
@@ -660,7 +681,7 @@ function init(){
       try{ localStorage.removeItem('checklist-draft-v2'); }catch(e){}
       $('#formWrap').classList.add('hidden'); $('#okWrap').classList.remove('hidden');
       $('#okText').textContent='📶 Đã lưu trên máy này (đang ngoại tuyến hoặc chưa gửi được). Có mạng app sẽ tự gửi lên Sheet — hiện còn '+getOutbox().length+' lượt chờ gửi.';
-      $('#okSummary').classList.add('hidden');
+      showFullSummary(data, 'Chưa gửi lên Sheet — đã lưu trên máy, còn '+getOutbox().length+' lượt chờ gửi.');
       btn.disabled=false; btn.textContent='📤 Gửi checklist';
       updateOutboxUI();
       window.scrollTo({top:0});
@@ -670,6 +691,7 @@ function init(){
       try{ localStorage.removeItem('checklist-draft-v2'); }catch(e){}
       $('#formWrap').classList.add('hidden'); $('#okWrap').classList.remove('hidden');
       $('#okText').textContent=res.shift+' · '+res.name+' · '+res.time+' · đã lưu dòng '+res.row+' trong tab Form Responses 1.';
+      showFullSummary(data, 'Đã gửi lên Sheet · đã lưu dòng '+res.row+'.');
       btn.disabled=false; btn.textContent='📤 Gửi checklist';
       window.scrollTo({top:0});
     };
@@ -696,8 +718,8 @@ function init(){
   };
   $('#btnView').onclick=()=>{
     if(!lastSaved) return; const d=lastSaved.data;
-    $('#okSummary').classList.remove('hidden');
-    $('#okSummary').innerHTML='<b>'+d.shift+' · '+d.name+'</b><br>Bể ngầm CLH: '+d.tankUnder+' cm · Bể mái: '+d.tankRoof+' cm<br>Heat Pump: '+d.hp1Temp+'°C / '+d.hp2Temp+'°C / '+d.hp3Temp+'°C<br>'+(d.bd2!==''?'Bể BD2: '+d.bd2+' cm · Nhà tập: '+d.nhaTap+' cm<br>':'')+'Cảnh báo: '+d.alert+(d.journal?'<br>Bàn giao: '+d.journal:'');
+    if($('#okSummary').classList.contains('hidden')){ showFullSummary(d, lastSaved.res ? 'Đã gửi lên Sheet.' : 'Chưa gửi lên Sheet — đã lưu trên máy.'); }
+    else { $('#okSummary').classList.add('hidden'); }
   };
   renderStep();
   updateNetUI();
